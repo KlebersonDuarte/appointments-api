@@ -1,5 +1,7 @@
 # Appointments API
 
+[![CI](https://github.com/KlebersonDuarte/appointments-api/actions/workflows/ci.yml/badge.svg)](https://github.com/KlebersonDuarte/appointments-api/actions/workflows/ci.yml)
+
 A **scheduling REST API** built with **Python, FastAPI and SQLAlchemy**. Professionals have working hours, clients book appointments, and the API guarantees that **nobody is ever double-booked**.
 
 It is a good example of an API with real business rules, not just CRUD: working hours and days, slot grids, conflict detection for professionals *and* clients, availability calculation, cancellation rules, and protection against two people booking the same slot at the same instant.
