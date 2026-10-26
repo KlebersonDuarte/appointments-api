@@ -60,7 +60,7 @@ curl -X POST localhost:8000/appointments -H "Content-Type: application/json" \
 
 ## Endpoints
 
-If `API_KEY` is set, send it in the `X-API-Key` header on every route except `/health` and the docs.
+If `API_KEY` is set, send it in the `X-API-Key` header on every route except `/health` and the docs. In Swagger (`/docs`), click **Authorize** once and paste the key.
 
 | Method | Route                                        | Description                                           |
 | ------ | -------------------------------------------- | ----------------------------------------------------- |
