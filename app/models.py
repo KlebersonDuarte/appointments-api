@@ -19,7 +19,6 @@ class Professional(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(String(100))
     specialty: Mapped[str | None] = mapped_column(String(100))
-    # Days of the week as numbers, Monday = 0 ... Sunday = 6, stored as "0,1,2,3,4"
     work_days: Mapped[str] = mapped_column(String(20))
     work_start: Mapped[time] = mapped_column(Time)
     work_end: Mapped[time] = mapped_column(Time)
@@ -46,9 +45,6 @@ class Client(Base):
 class Appointment(Base):
     __tablename__ = "appointments"
     __table_args__ = (
-        # Safety net against two requests booking the same slot at the same time:
-        # a professional can have only ONE scheduled appointment per start time.
-        # Cancelled appointments do not count, so the slot can be booked again.
         Index(
             "uq_professional_start_scheduled",
             "professional_id",

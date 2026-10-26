@@ -29,3 +29,9 @@ def test_unknown_route_has_the_standard_error_shape(client):
     response = client.get("/nothing-here")
     assert response.status_code == 404
     assert response.json()["error"]["code"] == "NOT_FOUND"
+
+
+def test_swagger_gets_an_authorize_button_instead_of_a_header_on_every_route():
+    with make_client(Settings(database_url="sqlite://", api_key="secret-key")) as protected:
+        schemes = protected.get("/openapi.json").json()["components"]["securitySchemes"]
+        assert any(scheme.get("name") == "X-API-Key" for scheme in schemes.values())

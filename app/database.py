@@ -17,11 +17,10 @@ def make_engine(database_url: str) -> Engine:
 
     kwargs: dict = {"connect_args": {"check_same_thread": False}}
     if database_url in ("sqlite://", "sqlite:///:memory:"):
-        kwargs["poolclass"] = StaticPool  # one shared connection, so the in-memory DB survives
+        kwargs["poolclass"] = StaticPool
 
     engine = create_engine(database_url, **kwargs)
 
-    # SQLite ignores foreign keys unless asked to enforce them
     @event.listens_for(engine, "connect")
     def enable_foreign_keys(dbapi_connection, _):
         dbapi_connection.execute("PRAGMA foreign_keys=ON")

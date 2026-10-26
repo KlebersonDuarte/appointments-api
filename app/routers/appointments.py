@@ -35,7 +35,6 @@ def book_appointment(data: AppointmentIn, db: Session = Depends(get_db), now: da
     if client is None:
         raise ApiError(404, "CLIENT_NOT_FOUND", f"Client {data.client_id} not found")
 
-    # Rules, from the cheapest to the most expensive check
     end = scheduling.validate_booking_time(professional, data.start, now)
 
     if scheduling.scheduled_in_range(db, Appointment.professional_id, data.start, end, professional.id):
@@ -57,8 +56,6 @@ def book_appointment(data: AppointmentIn, db: Session = Depends(get_db), now: da
     try:
         db.commit()
     except IntegrityError as exc:
-        # Another request booked the same slot between our check and our insert.
-        # The partial unique index in the database is what guarantees this never double-books.
         db.rollback()
         raise ApiError(409, "SLOT_TAKEN", "This time is already booked for the professional") from exc
     return appointment

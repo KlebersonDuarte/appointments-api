@@ -26,7 +26,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(_: FastAPI):
-        # Creates the tables that do not exist yet. (A real product would use migrations.)
         Base.metadata.create_all(engine)
         yield
         engine.dispose()

@@ -7,8 +7,6 @@ from app.clock import get_now
 from app.config import Settings
 from app.main import create_app
 
-# "Now" in every test: Friday, 16 Oct 2026, 10:00 (local time of the business).
-# Next Monday is 19 Oct 2026.
 FIXED_NOW = datetime(2026, 10, 16, 10, 0)
 MONDAY = "2026-10-19"
 SATURDAY = "2026-10-17"
@@ -17,7 +15,6 @@ SATURDAY = "2026-10-17"
 def make_client(settings: Settings | None = None) -> TestClient:
     app = create_app(settings or Settings(database_url="sqlite://", api_key=None))
     app.dependency_overrides[get_now] = lambda: FIXED_NOW
-    # `with` runs the startup code, which creates the tables
     return TestClient(app)
 
 

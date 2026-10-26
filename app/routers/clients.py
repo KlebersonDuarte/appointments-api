@@ -26,7 +26,7 @@ def create_client(data: ClientIn, db: Session = Depends(get_db)):
     db.add(client)
     try:
         db.commit()
-    except IntegrityError as exc:  # two identical requests at the same time
+    except IntegrityError as exc:
         db.rollback()
         raise ApiError(409, "EMAIL_ALREADY_REGISTERED", "A client with this email already exists") from exc
     return client

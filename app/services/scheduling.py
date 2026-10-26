@@ -1,7 +1,4 @@
-"""Business rules of the scheduling: working hours, slots and conflicts.
-
-Kept apart from the routers so the rules can be read (and tested) on their own.
-"""
+"""Business rules of the scheduling: working hours, slots and conflicts."""
 
 from datetime import date, datetime, timedelta
 
@@ -33,10 +30,7 @@ def generate_slots(professional: Professional, day: date) -> list[tuple[datetime
 
 
 def scheduled_in_range(db: Session, column, start: datetime, end: datetime, value: int) -> list[Appointment]:
-    """Scheduled appointments of someone that overlap [start, end).
-
-    Two periods overlap when each one starts before the other one ends.
-    """
+    """Scheduled appointments of someone that overlap [start, end)."""
     return list(
         db.scalars(
             select(Appointment).where(
