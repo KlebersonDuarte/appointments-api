@@ -7,9 +7,7 @@ class Settings:
     """Everything configurable comes from environment variables."""
 
     database_url: str = "sqlite:///./appointments.db"
-    # When set, every request (except /health and the docs) must send it in X-API-Key
     api_key: str | None = None
-    # Appointments are stored as local time of the business, in this time zone
     timezone: str = "America/Sao_Paulo"
 
     @classmethod

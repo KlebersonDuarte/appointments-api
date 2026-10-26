@@ -88,7 +88,6 @@ def test_schedule_cannot_change_with_future_appointments(client, professional, b
     assert response.status_code == 409
     assert response.json()["error"]["code"] == "HAS_FUTURE_APPOINTMENTS"
 
-    # Changing only the name is fine
     assert client.put(f"/professionals/{professional['id']}", json={**professional, "name": "New"}).status_code == 200
 
 

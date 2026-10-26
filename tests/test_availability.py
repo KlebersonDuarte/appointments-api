@@ -39,7 +39,6 @@ def test_booked_slots_disappear_and_come_back_when_cancelled(client, professiona
 
 
 def test_past_slots_of_today_are_not_offered(client, professional):
-    # "Now" is Friday 10:00: the 09:00, 09:30 and 10:00 slots are gone, 10:30 onwards remain
     body = client.get(f"/professionals/{professional['id']}/availability", params={"date": "2026-10-16"}).json()
 
     assert [slot["start"] for slot in body["slots"]] == ["10:30:00", "11:00:00", "11:30:00"]

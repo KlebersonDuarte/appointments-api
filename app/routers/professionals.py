@@ -75,8 +75,6 @@ def update_professional(
         or data.slot_minutes != professional.slot_minutes
     )
 
-    # Changing the schedule could leave booked appointments outside it, so it is only
-    # allowed while nothing is scheduled in the future.
     if schedule_changed and db.scalar(
         select(func.count()).where(
             Appointment.professional_id == professional.id,

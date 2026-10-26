@@ -16,7 +16,7 @@ def test_book_an_appointment(book, professional, customer):
     body = response.json()
     assert body["status"] == "scheduled"
     assert body["start"] == f"{MONDAY}T09:30:00"
-    assert body["end"] == f"{MONDAY}T10:00:00"  # start + the professional's slot length
+    assert body["end"] == f"{MONDAY}T10:00:00"
     assert body["professional_id"] == professional["id"]
     assert body["client_id"] == customer["id"]
     assert body["notes"] == "First visit"
@@ -29,7 +29,7 @@ def test_unknown_professional_or_client_is_404(client, book, customer, professio
 
 
 def test_cannot_book_in_the_past(book):
-    for start in ["2026-10-15T09:00", "2026-10-16T10:00"]:  # yesterday and "right now"
+    for start in ["2026-10-15T09:00", "2026-10-16T10:00"]:
         response = book(start)
         assert response.status_code == 422
         assert response.json()["error"]["code"] == "PAST_DATETIME"
@@ -73,11 +73,10 @@ def test_client_cannot_be_in_two_places_at_once(client, book, professional):
     other = client.post("/professionals", json={"name": "Dr. Bruno", "work_start": "09:00", "work_end": "12:00"}).json()
     assert book(f"{MONDAY}T10:00").status_code == 201
 
-    response = book(f"{MONDAY}T10:00", professional_id=other["id"])  # same client, same time, other professional
+    response = book(f"{MONDAY}T10:00", professional_id=other["id"])
     assert response.status_code == 409
     assert response.json()["error"]["code"] == "CLIENT_BUSY"
 
-    # A different time with the other professional is fine
     assert book(f"{MONDAY}T10:30", professional_id=other["id"]).status_code == 201
 
 
@@ -147,14 +146,13 @@ def test_filters_pagination_and_order(client, book, professional, customer):
     everything = client.get("/appointments").json()
     assert everything["total"] == 4
     starts = [a["start"] for a in everything["items"]]
-    assert starts == sorted(starts)  # ordered by start time
+    assert starts == sorted(starts)
 
     assert client.get("/appointments", params={"status": "cancelled"}).json()["total"] == 1
     assert client.get("/appointments", params={"status": "scheduled"}).json()["total"] == 3
     assert client.get("/appointments", params={"professional_id": professional["id"]}).json()["total"] == 4
     assert client.get("/appointments", params={"client_id": 999}).json()["total"] == 0
 
-    # date_to is inclusive: the whole of 20 Oct is included
     in_range = client.get("/appointments", params={"date_from": "2026-10-20", "date_to": "2026-10-20"}).json()
     assert [a["start"] for a in in_range["items"]] == ["2026-10-20T09:00:00"]
 
@@ -195,7 +193,6 @@ def test_database_prevents_double_booking_even_without_the_application_check(cli
         session.commit()
     session.rollback()
 
-    # A cancelled appointment at the same time is allowed (the index only covers scheduled ones)
     session.add(new(AppointmentStatus.CANCELLED))
     session.commit()
     session.close()
@@ -215,7 +212,7 @@ def test_simultaneous_requests_book_the_slot_only_once(tmp_path):
         gate = threading.Barrier(len(clients))
 
         def attempt(customer):
-            gate.wait()  # everybody starts at the same instant
+            gate.wait()
             response = client.post(
                 "/appointments",
                 json={"professional_id": professional["id"], "client_id": customer["id"], "start": f"{MONDAY}T09:00"},

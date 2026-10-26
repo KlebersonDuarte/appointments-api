@@ -3,7 +3,7 @@ def test_create_and_get_a_client(client):
 
     assert created.status_code == 201
     body = created.json()
-    assert body["email"] == "maria@example.com"  # emails are stored in lower case
+    assert body["email"] == "maria@example.com"
 
     assert client.get(f"/clients/{body['id']}").json()["name"] == "Maria"
 
