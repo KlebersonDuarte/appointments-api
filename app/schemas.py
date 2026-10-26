@@ -15,7 +15,6 @@ from app.models import AppointmentStatus
 Name = Annotated[str, Field(min_length=2, max_length=100)]
 
 
-# ---------- Professionals ----------
 class ProfessionalIn(BaseModel):
     name: Name
     specialty: Annotated[str, Field(max_length=100)] | None = None
@@ -57,7 +56,6 @@ class ProfessionalOut(BaseModel):
     slot_minutes: int
 
 
-# ---------- Clients ----------
 class ClientIn(BaseModel):
     name: Name
     email: EmailStr
@@ -73,11 +71,12 @@ class ClientOut(BaseModel):
     phone: str | None
 
 
-# ---------- Appointments ----------
 class AppointmentIn(BaseModel):
-    professional_id: int
-    client_id: int
-    start: datetime = Field(description="Local time of the business, without time zone: 2026-10-19T09:00")
+    professional_id: int = Field(examples=[1])
+    client_id: int = Field(examples=[1])
+    start: datetime = Field(
+        description="Local time of the business, without time zone", examples=["2026-10-26T09:00:00"]
+    )
     notes: Annotated[str, Field(max_length=500)] | None = None
 
     @field_validator("start")
@@ -102,7 +101,6 @@ class AppointmentOut(BaseModel):
     cancelled_at: datetime | None
 
 
-# ---------- Availability ----------
 class Slot(BaseModel):
     start: time
     end: time
@@ -116,7 +114,6 @@ class AvailabilityOut(BaseModel):
     slots: list[Slot]
 
 
-# ---------- Pagination ----------
 class Page[T](BaseModel):
     items: list[T]
     page: int
