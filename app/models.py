@@ -53,6 +53,15 @@ class Appointment(Base):
             sqlite_where=text("status = 'scheduled'"),
             postgresql_where=text("status = 'scheduled'"),
         ),
+        # Same guarantee for the client: two simultaneous requests cannot book them twice at once.
+        Index(
+            "uq_client_start_scheduled",
+            "client_id",
+            "start",
+            unique=True,
+            sqlite_where=text("status = 'scheduled'"),
+            postgresql_where=text("status = 'scheduled'"),
+        ),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)

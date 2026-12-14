@@ -57,6 +57,8 @@ def book_appointment(data: AppointmentIn, db: Session = Depends(get_db), now: da
         db.commit()
     except IntegrityError as exc:
         db.rollback()
+        if "client" in str(exc.orig):
+            raise ApiError(409, "CLIENT_BUSY", "The client already has an appointment at this time") from exc
         raise ApiError(409, "SLOT_TAKEN", "This time is already booked for the professional") from exc
     return appointment
 

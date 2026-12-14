@@ -227,3 +227,36 @@ def test_simultaneous_requests_book_the_slot_only_once(tmp_path):
 
         assert sorted(results) == [201] + [409] * 9
         assert client.get("/appointments", params={"status": "scheduled"}).json()["total"] == 1
+
+
+def test_database_prevents_booking_the_same_client_twice_at_once(client, professional, customer):
+    """Two professionals, one client, same start: the client index rejects the second row."""
+    other = client.post(
+        "/professionals",
+        json={
+            "name": "Dr. Bruno Reis",
+            "specialty": "Dermatology",
+            "work_days": [0, 1, 2, 3, 4],
+            "work_start": "09:00",
+            "work_end": "12:00",
+            "slot_minutes": 30,
+        },
+    )
+    assert other.status_code == 201, other.text
+
+    session = client.app.state.session_factory()
+    for professional_id in (professional["id"], other.json()["id"]):
+        session.add(
+            Appointment(
+                professional_id=professional_id,
+                client_id=customer["id"],
+                start=datetime(2026, 10, 19, 9, 0),
+                end=datetime(2026, 10, 19, 9, 30),
+                status=AppointmentStatus.SCHEDULED,
+                created_at=datetime(2026, 10, 16, 10, 0),
+            )
+        )
+    with pytest.raises(IntegrityError):
+        session.commit()
+    session.rollback()
+    session.close()
