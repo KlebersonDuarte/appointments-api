@@ -147,7 +147,7 @@ app/
 ├── services/
 │   └── scheduling.py    # the business rules: slots, availability, conflicts
 └── routers/             # HTTP layer: professionals, clients, appointments, health
-tests/                   # 40 tests
+tests/                   # 42 tests
 ```
 
 The layers are kept separate on purpose: **routers** only deal with HTTP, **schemas** validate data, **services** hold the rules, **models** describe the tables.
