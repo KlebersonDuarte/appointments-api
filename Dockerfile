@@ -1,6 +1,9 @@
 # ---- appointments-api ----
 FROM python:3.15-slim
 
+LABEL org.opencontainers.image.source=https://github.com/KlebersonDuarte/appointments-api \
+      org.opencontainers.image.licenses=Apache-2.0
+
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     DATABASE_URL=sqlite:////data/appointments.db
@@ -14,8 +17,8 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY app ./app
 
 # Never run as root inside the container
-RUN useradd --create-home appuser && mkdir /data && chown appuser /data
-USER appuser
+RUN useradd --uid 1000 --create-home appuser && mkdir /data && chown appuser /data
+USER 1000
 
 EXPOSE 8000
 

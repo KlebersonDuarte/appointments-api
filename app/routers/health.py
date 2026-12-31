@@ -8,6 +8,12 @@ from app.errors import ApiError
 router = APIRouter(tags=["Operations"])
 
 
+@router.get("/livez", summary="The API is running")
+async def alive() -> dict:
+    return {"status": "ok"}
+
+
+@router.get("/readyz", summary="The API can receive requests")
 @router.get("/health", summary="Checks the API and the database connection")
 def health(db: Session = Depends(get_db)) -> dict:
     try:

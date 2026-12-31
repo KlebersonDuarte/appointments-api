@@ -13,7 +13,7 @@ class Base(DeclarativeBase):
 
 def make_engine(database_url: str) -> Engine:
     if not database_url.startswith("sqlite"):
-        return create_engine(database_url, pool_pre_ping=True)
+        return create_engine(database_url, pool_pre_ping=True, connect_args={"connect_timeout": 5})
 
     kwargs: dict = {"connect_args": {"check_same_thread": False}}
     if database_url in ("sqlite://", "sqlite:///:memory:"):

@@ -3,6 +3,7 @@ name: CI
 on:
   push:
     branches: [main, master]
+    tags: ['v*']
   pull_request:
   workflow_dispatch:
 
@@ -23,10 +24,14 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
-      - name: Set up Python 3.12
+      - name: Read the Python version of the image
+        id: image
+        run: echo "python=$(sed -n 's/^FROM python:\([0-9.]*\).*/\1/p' Dockerfile)" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Python
         uses: actions/setup-python@v7
         with:
-          python-version: '3.13'
+          python-version: ${{ steps.image.outputs.python }}
           cache: pip
           cache-dependency-path: requirements-dev.txt
 
@@ -52,8 +57,27 @@ jobs:
       - name: Create .env for docker compose
         run: echo "POSTGRES_PASSWORD=ci_password" > .env
 
-      - name: Build and start API + PostgreSQL
-        run: docker compose up -d --build --wait --wait-timeout 180
+      - name: Create the tables from five processes at the same time
+        run: |
+          docker compose build api
+          docker compose up -d --wait db
+          pids=()
+          for _ in 1 2 3 4 5; do
+            docker compose run --rm --no-deps -T api python -m app.create_tables & pids+=($!)
+          done
+          for pid in "${pids[@]}"; do wait "$pid"; done
+
+      - name: Wait for a database that is still off
+        run: |
+          docker compose stop db
+          docker compose run --no-deps -d --name waiting api python -m app.create_tables
+          timeout 60 sh -c 'until docker logs waiting 2>&1 | grep -q "Waiting for the database"; do sleep 1; done'
+          docker compose start db
+          [ "$(timeout 60 docker wait waiting)" = 0 ]
+          docker rm waiting
+
+      - name: Start API + PostgreSQL
+        run: docker compose up -d --wait --wait-timeout 180
 
       - name: Smoke test (health, create, availability, booking, conflict)
         run: |
@@ -81,6 +105,30 @@ jobs:
           [ "$SLOTS" = "5" ] || { echo "expected 5 free slots after booking, got $SLOTS"; exit 1; }
           echo "Smoke test OK"
 
+      - name: Stop the database without losing the API
+        run: |
+          set -euo pipefail
+          API=http://localhost:8000
+          status() { curl -s -o /dev/null -m 10 -w '%{http_code}' "$API$1"; }
+          docker compose stop db
+          [ "$(status /livez)" = 200 ]
+          [ "$(status /readyz)" = 503 ]
+          docker compose start db
+          timeout 60 sh -c "until curl -fsS $API/readyz; do sleep 1; done"
+          [ "$(curl -fsS "$API/appointments" | jq .total)" = 1 ]
+
+      - name: Keep the tested image
+        if: github.event_name == 'push'
+        run: docker save appointments-api | gzip > image.tar.gz
+
+      - name: Send the tested image to the publishing job
+        if: github.event_name == 'push'
+        uses: actions/upload-artifact@v7
+        with:
+          name: image
+          path: image.tar.gz
+          retention-days: 1
+
       - name: Show logs on failure
         if: failure()
         run: docker compose logs --no-color
@@ -88,3 +136,32 @@ jobs:
       - name: Tear down
         if: always()
         run: docker compose down -v
+
+  publish:
+    name: Publish the tested image
+    needs: docker
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      packages: write
+
+    steps:
+      - name: Receive the tested image
+        uses: actions/download-artifact@v8
+        with:
+          name: image
+
+      - name: Publish
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="sha-${GITHUB_SHA::7}"
+          [ "$GITHUB_REF_TYPE" != tag ] || tag="${GITHUB_REF_NAME#v}"
+          image="ghcr.io/${GITHUB_REPOSITORY,,}:$tag"
+          docker load < image.tar.gz
+          docker tag appointments-api "$image"
+          echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$image"
+          docker inspect --format '{{index .RepoDigests 0}}' "$image" >> "$GITHUB_STEP_SUMMARY"

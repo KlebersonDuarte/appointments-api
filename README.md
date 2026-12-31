@@ -14,6 +14,7 @@ Interactive documentation is generated automatically: open <http://localhost:800
 - **Clients** (unique email)
 - **Availability**: which slots are still free on a given day
 - **Appointments**: book, list with filters, cancel, complete
+- **Ready for Kubernetes**: separate answers for "alive" and "ready", measurements for Prometheus and a published image
 - Optional API key, pagination, search, consistent error format
 
 ## Run it
@@ -24,6 +25,14 @@ Interactive documentation is generated automatically: open <http://localhost:800
 cp .env.example .env          # PowerShell: Copy-Item .env.example .env
 # open .env and fill in POSTGRES_PASSWORD
 docker compose up --build     # API + PostgreSQL on http://localhost:8000/docs
+```
+
+### Published image
+
+Each change on `main` publishes the image that passed the tests, as `sha-<commit>`. Versions are published as `1.1.0`.
+
+```bash
+docker run --rm -p 8000:8000 ghcr.io/klebersonduarte/appointments-api:1.1.0
 ```
 
 ### Without Docker (SQLite, nothing else to install)
@@ -60,7 +69,7 @@ curl -X POST localhost:8000/appointments -H "Content-Type: application/json" \
 
 ## Endpoints
 
-If `API_KEY` is set, send it in the `X-API-Key` header on every route except `/health` and the docs. In Swagger (`/docs`), click **Authorize** once and paste the key.
+If `API_KEY` is set, send it in the `X-API-Key` header on every route except `/health`, `/livez`, `/readyz` and the docs. In Swagger (`/docs`), click **Authorize** once and paste the key.
 
 | Method | Route                                        | Description                                           |
 | ------ | -------------------------------------------- | ----------------------------------------------------- |
@@ -79,6 +88,8 @@ If `API_KEY` is set, send it in the `X-API-Key` header on every route except `/h
 | POST   | `/appointments/{id}/cancel`                  | Cancel (frees the slot)                               |
 | POST   | `/appointments/{id}/complete`                | Mark as completed                                     |
 | GET    | `/health`                                    | API and database check                                |
+| GET    | `/readyz`                                    | Same check: can this copy receive requests?           |
+| GET    | `/livez`                                     | Is the process running? Never asks the database       |
 
 Lists answer `{ "items": [...], "page": 1, "limit": 20, "total": 57, "pages": 3 }`, ordered by name (people) or start time (appointments).
 
@@ -143,11 +154,13 @@ app/
 ├── schemas.py           # Pydantic models: what comes in and what goes out
 ├── errors.py            # ApiError + handlers that give every error the same shape
 ├── security.py          # optional API key
+├── create_tables.py     # waits for the database and creates the tables, one copy at a time
+├── metrics.py           # requests, errors and response time for Prometheus
 ├── clock.py             # "now" as a dependency, so tests can freeze time
 ├── services/
 │   └── scheduling.py    # the business rules: slots, availability, conflicts
 └── routers/             # HTTP layer: professionals, clients, appointments, health
-tests/                   # 42 tests
+tests/                   # 52 tests
 ```
 
 The layers are kept separate on purpose: **routers** only deal with HTTP, **schemas** validate data, **services** hold the rules, **models** describe the tables.
@@ -157,6 +170,9 @@ The layers are kept separate on purpose: **routers** only deal with HTTP, **sche
 - **Two lines of defence against double booking.** The service checks for a conflict first (to give a friendly `409`), and the database enforces it with a *partial unique index* (`professional_id` + `start`, only for `scheduled` appointments). If two requests pass the check together, the database rejects the second one and the API still answers `409`. A test fires 10 simultaneous requests and exactly one wins. Cancelled appointments are outside the index, so the slot can be booked again.
 - **Time is injected.** Rules like "not in the past" depend on the current time, so `now` is a dependency that tests replace with a fixed date. No test depends on the day it runs.
 - **Overlap check** is the classic rule: two periods overlap when each one starts before the other ends.
+- **Alive is not ready.** `/readyz` asks the database, so a copy without it stops receiving requests. `/livez` does not, so a stopped database never makes an orchestrator restart healthy copies.
+- **Copies do not race for the tables.** Table creation holds a PostgreSQL advisory lock. CI creates them from five processes at the same time.
+- **Measurements have their own port.** They are off by default and never appear on the public one. They count by route, not by address, and ignore the health questions, which would hide real errors.
 - **One error format.** Validation, business errors and 404s all look the same, so a frontend needs one error handler.
 - **Local time without time zone.** A clinic works in one time zone, so storing "09:00 on the 19th, local time" is simpler and avoids daylight saving surprises. A multi-region product would store UTC instead.
 
@@ -170,6 +186,7 @@ The layers are kept separate on purpose: **routers** only deal with HTTP, **sche
 | [Pydantic](https://docs.pydantic.dev) 2                  | Validation and serialization of every request and response                 |
 | [email-validator](https://github.com/JoshData/python-email-validator) | Validates emails for Pydantic's `EmailStr`                    |
 | [psycopg](https://www.psycopg.org) 3                     | PostgreSQL driver (SQLite needs none)                                      |
+| [prometheus-client](https://github.com/prometheus/client_python), [prometheus-fastapi-instrumentator](https://github.com/trallnag/prometheus-fastapi-instrumentator) | Measurements in the Prometheus format |
 | tzdata                                                   | Time zone database (used for `BUSINESS_TIMEZONE`)                          |
 | pytest, httpx *(dev)*                                    | Tests and FastAPI's `TestClient`                                           |
 | ruff *(dev)*                                             | Linter and formatter                                                       |
@@ -177,7 +194,7 @@ The layers are kept separate on purpose: **routers** only deal with HTTP, **sche
 ## Tests
 
 ```bash
-pytest          # 40 tests, about 2 seconds, no database to install (in-memory SQLite)
+pytest          # 52 tests, a few seconds, no database to install (in-memory SQLite)
 ruff check .
 ```
 
@@ -190,6 +207,7 @@ They cover the business rules (every rejection above), availability, filters and
 | `DATABASE_URL`      | `sqlite:///./appointments.db`   | SQLAlchemy URL, e.g. `postgresql+psycopg://user:pass@host/db`  |
 | `API_KEY`           | *(empty = open)*                | When set, required in `X-API-Key`                              |
 | `BUSINESS_TIMEZONE` | `America/Sao_Paulo`             | Time zone of "now" and of the appointments                     |
+| `METRICS_PORT`      | *(empty = off)*                 | Port of the Prometheus measurements                            |
 | `POSTGRES_PASSWORD` | -                               | Only for `docker compose`                                      |
 
 ## Limitations and next steps
@@ -198,3 +216,7 @@ They cover the business rules (every rejection above), availability, filters and
 - The client-conflict check is not backed by a database constraint (the professional one is), so two simultaneous bookings for the *same client* with *different professionals* could in theory both succeed.
 - No user accounts: the optional API key protects the whole API, not individual users.
 - Natural next steps: recurring appointments, reminders by email, per-professional days off.
+
+## License
+
+[Apache License 2.0](LICENSE)
