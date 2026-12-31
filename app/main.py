@@ -3,8 +3,10 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from app.config import Settings
-from app.database import Base, make_engine, make_session_factory
+from app.create_tables import create_tables
+from app.database import make_engine, make_session_factory
 from app.errors import register_error_handlers
+from app.metrics import measure_requests, metrics_server
 from app.routers import appointments, clients, health, professionals
 
 DESCRIPTION = """
@@ -26,11 +28,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(_: FastAPI):
-        Base.metadata.create_all(engine)
-        yield
+        create_tables(engine)
+        with metrics_server(settings.metrics_port, registry):
+            yield
         engine.dispose()
 
-    app = FastAPI(title="Appointments API", version="1.0.0", description=DESCRIPTION, lifespan=lifespan)
+    app = FastAPI(title="Appointments API", version="1.1.0", description=DESCRIPTION, lifespan=lifespan)
+    registry = measure_requests(app)
     app.state.settings = settings
     app.state.session_factory = session_factory
 
