@@ -22,6 +22,7 @@ services:
 
   api:
     build: .
+    image: appointments-api
     restart: unless-stopped
     environment:
       DATABASE_URL: postgresql+psycopg://appointments:${POSTGRES_PASSWORD}@db:5432/appointments
